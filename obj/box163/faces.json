@@ -1,0 +1,53 @@
+{
+  "dims_m": {
+    "length_y": 0.163,
+    "width_x": 0.082,
+    "thickness_z": 0.022
+  },
+  "atlas": {
+    "front": [
+      24,
+      24,
+      325,
+      1000
+    ],
+    "back": [
+      374,
+      24,
+      325,
+      1000
+    ],
+    "top": [
+      724,
+      24,
+      87,
+      1000
+    ],
+    "bottom": [
+      836,
+      24,
+      87,
+      1000
+    ],
+    "left": [
+      950,
+      24,
+      500,
+      134
+    ],
+    "right": [
+      950,
+      200,
+      500,
+      134
+    ]
+  },
+  "face_image_basis": {
+    "front": "right +X, up +Y",
+    "back": "right -X, up +Y",
+    "top": "right +Z, up +Y (face +X)",
+    "bottom": "right -Z, up +Y (face -X)",
+    "right": "right +X, up -Z (face +Y)",
+    "left": "right +X, up +Z (face -Y)"
+  }
+}

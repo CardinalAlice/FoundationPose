@@ -115,8 +115,9 @@ def make_crop_data_batch(render_size, ob_in_cams, mesh, rgb, depth, K, crop_rati
 
 
 class ScorePredictor:
-  def __init__(self, amp=True):
+  def __init__(self, amp=True, backend='torch', onnx_path=None):
     self.amp = amp
+    self.backend = backend
     self.run_name = "2024-01-11-20-02-45"
 
     model_name = 'model_best.pth'
@@ -145,15 +146,22 @@ class ScorePredictor:
     logging.info(f"self.cfg: \n {OmegaConf.to_yaml(self.cfg)}")
 
     self.dataset = ScoreMultiPairH5Dataset(cfg=self.cfg, mode='test', h5_file=None, max_num_key=1)
-    self.model = ScoreNetMultiPair(cfg=self.cfg, c_in=self.cfg['c_in']).cuda()
+    if backend == 'onnx':
+      from deploy.onnx.ort_model import ORTScoreModel
+      self.model = ORTScoreModel() if onnx_path is None else ORTScoreModel(onnx_path)
+      logging.info(f"Using ONNX model from {onnx_path or 'artifacts/score_net.onnx'}")
+    elif backend == 'torch':
+      self.model = ScoreNetMultiPair(cfg=self.cfg, c_in=self.cfg['c_in']).cuda()
 
-    logging.info(f"Using pretrained model from {ckpt_dir}")
-    ckpt = torch.load(ckpt_dir)
-    if 'model' in ckpt:
-      ckpt = ckpt['model']
-    self.model.load_state_dict(ckpt)
+      logging.info(f"Using pretrained model from {ckpt_dir}")
+      ckpt = torch.load(ckpt_dir)
+      if 'model' in ckpt:
+        ckpt = ckpt['model']
+      self.model.load_state_dict(ckpt)
 
-    self.model.cuda().eval()
+      self.model.cuda().eval()
+    else:
+      raise ValueError(f"Unknown backend: {backend}")
     logging.info("init done")
 
 

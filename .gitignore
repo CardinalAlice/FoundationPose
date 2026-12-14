@@ -14,6 +14,7 @@ build/
 develop-eggs/
 *.zip
 demo_data/*
+deploy/onnx/artifacts/
 dist/
 # *.png
 # *.jpg
@@ -156,3 +157,6 @@ data/
 logs/
 !BundleTrack/XMem/inference/data
 run_used.yml
+
+deploy/cpp/engines/
+deploy/cpp/engine_cache/

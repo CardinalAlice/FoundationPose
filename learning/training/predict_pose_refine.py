@@ -91,9 +91,10 @@ def make_crop_data_batch(render_size, ob_in_cams, mesh, rgb, depth, K, crop_rati
 
 
 class PoseRefinePredictor:
-  def __init__(self,):
+  def __init__(self, backend='torch', onnx_path=None):
     logging.info("welcome")
     self.amp = True
+    self.backend = backend
     self.run_name = "2023-10-28-18-33-37"
     model_name = 'model_best.pth'
     code_dir = os.path.dirname(os.path.realpath(__file__))
@@ -132,15 +133,22 @@ class PoseRefinePredictor:
     logging.info(f"self.cfg: \n {OmegaConf.to_yaml(self.cfg)}")
 
     self.dataset = PoseRefinePairH5Dataset(cfg=self.cfg, h5_file='', mode='test')
-    self.model = RefineNet(cfg=self.cfg, c_in=self.cfg['c_in']).cuda()
+    if backend == 'onnx':
+      from deploy.onnx.ort_model import ORTRefineModel
+      self.model = ORTRefineModel() if onnx_path is None else ORTRefineModel(onnx_path)
+      logging.info(f"Using ONNX model from {onnx_path or 'artifacts/refiner_net.onnx'}")
+    elif backend == 'torch':
+      self.model = RefineNet(cfg=self.cfg, c_in=self.cfg['c_in']).cuda()
 
-    logging.info(f"Using pretrained model from {ckpt_dir}")
-    ckpt = torch.load(ckpt_dir)
-    if 'model' in ckpt:
-      ckpt = ckpt['model']
-    self.model.load_state_dict(ckpt)
+      logging.info(f"Using pretrained model from {ckpt_dir}")
+      ckpt = torch.load(ckpt_dir)
+      if 'model' in ckpt:
+        ckpt = ckpt['model']
+      self.model.load_state_dict(ckpt)
 
-    self.model.cuda().eval()
+      self.model.cuda().eval()
+    else:
+      raise ValueError(f"Unknown backend: {backend}")
     logging.info("init done")
     self.last_trans_update = None
     self.last_rot_update = None

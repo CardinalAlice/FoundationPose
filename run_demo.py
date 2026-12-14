@@ -15,12 +15,16 @@ import argparse
 if __name__=='__main__':
   parser = argparse.ArgumentParser()
   code_dir = os.path.dirname(os.path.realpath(__file__))
-  parser.add_argument('--mesh_file', type=str, default=f'{code_dir}/demo_data/mustard0/mesh/textured_simple.obj')
-  parser.add_argument('--test_scene_dir', type=str, default=f'{code_dir}/demo_data/mustard0')
+  parser.add_argument('--mesh_file', type=str, default=f'{code_dir}/demo_data/kinect_driller_seq/mesh/textured_mesh.obj')
+  parser.add_argument('--test_scene_dir', type=str, default=f'{code_dir}/demo_data/kinect_driller_seq')
   parser.add_argument('--est_refine_iter', type=int, default=5)
   parser.add_argument('--track_refine_iter', type=int, default=2)
   parser.add_argument('--debug', type=int, default=1)
   parser.add_argument('--debug_dir', type=str, default=f'{code_dir}/debug')
+  parser.add_argument('--model_backend', type=str, default='torch', choices=['torch', 'onnx'])
+  parser.add_argument('--onnx_dir', type=str, default=f'{code_dir}/deploy/onnx/artifacts')
+  parser.add_argument('--shorter_side', type=int, default=0, help='resize so the shorter side is this many pixels; 0 = original')
+  parser.add_argument('--max_frames', type=int, default=0, help='0 = all frames')
   args = parser.parse_args()
 
   set_logging_format()
@@ -35,15 +39,20 @@ if __name__=='__main__':
   to_origin, extents = trimesh.bounds.oriented_bounds(mesh)
   bbox = np.stack([-extents/2, extents/2], axis=0).reshape(2,3)
 
-  scorer = ScorePredictor()
-  refiner = PoseRefinePredictor()
+  onnx_refine = f'{args.onnx_dir}/refiner_net.onnx' if args.model_backend == 'onnx' else None
+  onnx_score = f'{args.onnx_dir}/score_net.onnx' if args.model_backend == 'onnx' else None
+  scorer = ScorePredictor(backend=args.model_backend, onnx_path=onnx_score)
+  refiner = PoseRefinePredictor(backend=args.model_backend, onnx_path=onnx_refine)
   glctx = dr.RasterizeCudaContext()
   est = FoundationPose(model_pts=mesh.vertices, model_normals=mesh.vertex_normals, mesh=mesh, scorer=scorer, refiner=refiner, debug_dir=debug_dir, debug=debug, glctx=glctx)
   logging.info("estimator initialization done")
 
-  reader = YcbineoatReader(video_dir=args.test_scene_dir, shorter_side=None, zfar=np.inf)
+  reader = YcbineoatReader(video_dir=args.test_scene_dir, shorter_side=args.shorter_side or None, zfar=np.inf)
 
-  for i in range(len(reader.color_files)):
+  n_frames = len(reader.color_files)
+  if args.max_frames > 0:
+    n_frames = min(n_frames, args.max_frames)
+  for i in range(n_frames):
     logging.info(f'i:{i}')
     color = reader.get_color(i)
     depth = reader.get_depth(i)

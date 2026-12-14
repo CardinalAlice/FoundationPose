@@ -26,13 +26,13 @@ enum class State { kSelectPoints, kRegister, kTracking };
 constexpr int kMinMaskPixels = 100;
 
 struct Args {
-  std::string mesh = "obj/3DModel.obj";
-  std::string vis_mesh;  // optional OBJ used only for the overlay box
+  std::string mesh = "obj/box/box.ply";
+  std::string vis_mesh;  // optional OBJ used only for the overlay box (defaults to box.obj for the default PLY)
   std::string refine = "deploy/onnx/artifacts/refiner_net.onnx";
   std::string score = "deploy/onnx/artifacts/score_net.onnx";
   std::string sam2_encoder = "deploy/cpp/engines/sam2_encoder_fp16.plan";
   std::string sam2_decoder = "deploy/cpp/engines/sam2_decoder_fp16.plan";
-  std::string cache = "deploy/cpp/engine_cache";
+  std::string cache = "deploy/cpp/build/engine_cache";
   int width = 640;
   int height = 480;
   int fps = 30;
@@ -40,7 +40,7 @@ struct Args {
   int batch_size = 63;
   int refine_iters = 5;
   int track_iters = 2;
-  int precision = 1;
+  int precision = 2;  // fp_precision_t: 0=FP32, 1=TF32, 2=FP16, 3=BF16
   float mesh_scale = 1.0f;
   std::array<float, 4> box{};
   bool has_box = false;
@@ -475,7 +475,10 @@ int main(int argc, char** argv) {
     estimator.prepare();
     std::printf("TensorRT contexts ready\n");
 
-    const std::string vis_mesh = args.vis_mesh.empty() ? args.mesh : args.vis_mesh;
+    std::string vis_mesh = args.vis_mesh;
+    if (vis_mesh.empty()) {
+      vis_mesh = args.mesh == "obj/box/box.ply" ? "obj/box/box.obj" : args.mesh;
+    }
     fp::MeshBox mesh_box = fp::load_mesh_box(vis_mesh);
     if (mesh_box.valid && args.mesh_scale != 1.0f) {
       for (int i = 0; i < 3; ++i) {
